@@ -21,4 +21,11 @@ from myapp import views
 urlpatterns = [
     path('', views.landing_page, name='landing_page'),
     path('admin/', admin.site.urls),
+    path('api/boards/', views.boards_api, name='boards_api'),
+    path('api/boards/<str:board_id>/', views.board_detail_api, name='board_detail_api'),
+    path('api/boards/<str:board_id>/telemetry/', views.board_telemetry_history, name='board_telemetry_history'),
+    path('api/boards/<str:board_id>/telemetry/latest/', views.latest_telemetry_api, name='latest_telemetry_api'),
+    path('api/boards/<str:board_id>/control/relay/', views.relay_control, name='relay_control'),
+    path('api/boards/<str:board_id>/control/reboot/', views.reboot_board, name='reboot_board'),
+    path('api/boards/<str:board_id>/control/ping/', views.ping_board, name='ping_board'),
 ]

@@ -39,7 +39,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'myapp',
+    'rest_framework',
+    'myapp.apps.MyappConfig',
 ]
 
 MIDDLEWARE = [
@@ -109,14 +110,44 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = config('TIME_ZONE', default='Asia/Bangkok')
 
 USE_I18N = True
 
 USE_TZ = True
+
+FORMAT_MODULE_PATH = [
+    'myproject.formats',
+]
 
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+MQTT_BROKER_HOST = config('MQTT_BROKER_HOST', default='broker.hivemq.com')
+MQTT_BROKER_PORT = config('MQTT_BROKER_PORT', default=1883, cast=int)
+MQTT_USERNAME = config('MQTT_USERNAME', default='')
+MQTT_PASSWORD = config('MQTT_PASSWORD', default='')
+MQTT_CLIENT_ID = config('MQTT_CLIENT_ID', default='django-smartfarm-dashboard')
+MQTT_KEEPALIVE = config('MQTT_KEEPALIVE', default=60, cast=int)
+MQTT_TOPIC_ROOT = config('MQTT_TOPIC_ROOT', default='smartfarm')
+MQTT_AUTO_START = config('MQTT_AUTO_START', default=True, cast=bool)
+DEFAULT_BOARD_ID = config('DEFAULT_BOARD_ID', default='ESP32-FARM-001')
+MQTT_ALLOWED_BOARD_IDS = [
+    item.strip()
+    for item in config('MQTT_ALLOWED_BOARD_IDS', default=DEFAULT_BOARD_ID).split(',')
+    if item.strip()
+]
+
+# Django REST Framework
+REST_FRAMEWORK = {
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 100,
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.AllowAny',
+    ],
+}

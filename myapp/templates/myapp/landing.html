@@ -1,407 +1,478 @@
+{% load tz %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit V2  Smart Farm Full Stack Dashboard</title>
+    <title>SmartFarm MQTT Dashboard</title>
     <style>
         :root {
-            --bg-start: #f2fff3;
-            --bg-end: #d9f7de;
-            --primary: #1f9d55;
-            --primary-dark: #147a40;
-            --accent: #66c96d;
-            --ink: #143120;
-            --muted: #4d6b57;
-            --card: #ffffff;
-            --shadow: 0 20px 40px rgba(20, 60, 32, 0.14);
+            --bg: #eef8f0;
+            --panel: #ffffff;
+            --panel-soft: #f6fbf7;
+            --ink: #173222;
+            --muted: #5f7567;
+            --line: #d6ead9;
+            --brand: #1d8a52;
+            --brand-dark: #11683c;
+            --danger: #c4473a;
+            --warn: #d58a12;
+            --shadow: 0 18px 40px rgba(16, 70, 35, 0.12);
         }
 
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         body {
             margin: 0;
             font-family: "Segoe UI", "Trebuchet MS", sans-serif;
             color: var(--ink);
-            background: radial-gradient(circle at 10% 10%, #ffffff 0%, #effff2 25%, transparent 60%),
-                        linear-gradient(135deg, var(--bg-start), var(--bg-end));
-            min-height: 100vh;
-            overflow-x: hidden;
+            background:
+                radial-gradient(circle at top left, rgba(255,255,255,0.92), transparent 30%),
+                linear-gradient(135deg, #f8fff9, var(--bg));
         }
 
         .page {
-            width: min(1200px, 92%);
+            width: min(1240px, 94%);
             margin: 0 auto;
-            padding: 32px 0 48px;
+            padding: 28px 0 42px;
+        }
+
+        .topbar,
+        .hero,
+        .layout,
+        .cards,
+        .metrics,
+        .relay-grid,
+        .history-table {
+            display: grid;
+            gap: 18px;
         }
 
         .topbar {
-            display: flex;
-            justify-content: space-between;
+            grid-template-columns: 1fr auto;
             align-items: center;
-            gap: 16px;
-            margin-bottom: 26px;
-            flex-wrap: wrap;
+            margin-bottom: 20px;
         }
 
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .leaf {
-            width: 44px;
-            height: 44px;
-            border-radius: 14px;
-            background: linear-gradient(145deg, #25b85f, #178145);
-            box-shadow: 0 10px 18px rgba(26, 122, 66, 0.35);
-            position: relative;
-        }
-
-        .leaf::before,
-        .leaf::after {
-            content: "";
-            position: absolute;
-            background: rgba(255, 255, 255, 0.92);
-            border-radius: 12px 12px 0 12px;
-            transform: rotate(45deg);
-        }
-
-        .leaf::before {
-            width: 16px;
-            height: 16px;
-            top: 9px;
-            left: 10px;
-        }
-
-        .leaf::after {
-            width: 10px;
-            height: 10px;
-            top: 21px;
-            left: 22px;
-        }
-
-        .brand h1 {
+        .brand-block h1 {
             margin: 0;
-            font-size: 1.18rem;
-            letter-spacing: 0.3px;
+            font-size: clamp(1.3rem, 2.8vw, 2.25rem);
         }
 
-        .tag {
-            margin-top: 3px;
-            font-size: 0.83rem;
+        .brand-block p {
+            margin: 8px 0 0;
             color: var(--muted);
         }
 
-        .status {
-            background: rgba(31, 157, 85, 0.12);
-            border: 1px solid rgba(31, 157, 85, 0.22);
-            color: var(--primary-dark);
+        .status-pill {
             padding: 10px 14px;
             border-radius: 999px;
-            font-size: 0.85rem;
-            font-weight: 600;
+            font-weight: 700;
+            background: #def3e4;
+            color: var(--brand-dark);
+            border: 1px solid #baddc1;
         }
 
         .hero {
-            display: grid;
-            grid-template-columns: 1.25fr 1fr;
-            gap: 24px;
-            margin-bottom: 24px;
+            grid-template-columns: 1.3fr .7fr;
+            margin-bottom: 18px;
         }
 
-        .hero-card {
-            background: var(--card);
-            border-radius: 24px;
-            padding: 28px;
+        .panel {
+            background: var(--panel);
+            border: 1px solid rgba(29, 138, 82, 0.08);
+            border-radius: 22px;
             box-shadow: var(--shadow);
-            position: relative;
-            overflow: hidden;
+            padding: 22px;
         }
 
-        .hero-card::after {
-            content: "";
-            position: absolute;
-            right: -70px;
-            top: -70px;
-            width: 220px;
-            height: 220px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(80, 210, 123, 0.33), rgba(80, 210, 123, 0));
+        .hero .panel:first-child {
+            background:
+                radial-gradient(circle at right top, rgba(74, 190, 108, 0.20), transparent 35%),
+                linear-gradient(145deg, #ffffff, #f8fffa);
         }
 
-        .hero h2 {
+        .hero h2,
+        .panel h3 {
             margin: 0 0 10px;
-            font-size: clamp(1.4rem, 2.6vw, 2.1rem);
-            line-height: 1.2;
         }
 
-        .hero p {
-            margin: 0;
+        .hero p,
+        .empty,
+        .meta,
+        .helper,
+        .small {
             color: var(--muted);
-            font-size: 0.98rem;
-            max-width: 620px;
         }
 
-        .cta-group {
-            margin-top: 18px;
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
+        .cards,
+        .metrics {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
         }
 
-        .btn {
-            border: none;
-            padding: 11px 16px;
-            border-radius: 12px;
-            font-weight: 600;
-            cursor: pointer;
+        .metric {
+            padding: 16px;
+            border-radius: 16px;
+            background: var(--panel-soft);
+            border: 1px solid var(--line);
         }
 
-        .btn-main {
-            background: linear-gradient(135deg, var(--primary), #2cb562);
-            color: #fff;
-        }
-
-        .btn-sub {
-            background: #eef9f0;
-            color: var(--primary-dark);
-            border: 1px solid #cbeed1;
-        }
-
-        .hero-stats {
-            display: grid;
-            gap: 14px;
-        }
-
-        .stat {
-            background: var(--card);
-            border-radius: 18px;
-            padding: 18px;
-            box-shadow: var(--shadow);
-        }
-
-        .label {
-            color: var(--muted);
-            font-size: 0.86rem;
-        }
-
-        .value {
+        .metric .value {
+            font-size: 1.8rem;
+            font-weight: 800;
             margin-top: 8px;
-            font-size: 1.7rem;
-            font-weight: 700;
-            color: var(--primary-dark);
         }
 
-        .delta {
-            margin-top: 7px;
-            color: #267f43;
-            font-size: 0.85rem;
-            font-weight: 600;
+        .layout {
+            grid-template-columns: 320px minmax(0, 1fr);
+            align-items: start;
         }
 
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(12, 1fr);
-            gap: 16px;
-        }
-
-        .card {
-            background: var(--card);
-            border-radius: 18px;
-            box-shadow: var(--shadow);
-            padding: 18px;
-        }
-
-        .card h3 {
-            margin: 0 0 14px;
-            font-size: 1rem;
-        }
-
-        .col-8 { grid-column: span 8; }
-        .col-4 { grid-column: span 4; }
-
-        .sensor-list {
-            display: grid;
-            gap: 10px;
-        }
-
-        .sensor-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: #f5fdf7;
-            border: 1px solid #ddf4e3;
-            border-radius: 12px;
-            padding: 10px 12px;
-        }
-
-        .sensor-row b {
-            color: var(--ink);
-        }
-
-        .badge {
-            background: #e9f9ec;
-            border: 1px solid #cdeed3;
-            color: #1f7a40;
-            padding: 4px 8px;
-            border-radius: 999px;
-            font-size: 0.75rem;
-            font-weight: 700;
-        }
-
-        .progress-wrap {
+        .board-list {
             display: grid;
             gap: 12px;
         }
 
-        .progress-item {
-            display: grid;
-            gap: 8px;
+        .board-card {
+            display: block;
+            text-decoration: none;
+            color: inherit;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 14px;
+            background: var(--panel-soft);
         }
 
-        .bar {
-            height: 9px;
+        .board-card.active {
+            border-color: rgba(29, 138, 82, 0.55);
+            background: #ebf9ef;
+        }
+
+        .board-card .row,
+        .inline,
+        .history-table table,
+        .actions,
+        .relay-grid label {
+            width: 100%;
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .badge {
             border-radius: 999px;
-            background: #e5f5e8;
-            overflow: hidden;
+            font-size: 0.75rem;
+            font-weight: 800;
+            padding: 5px 9px;
+            border: 1px solid transparent;
         }
 
-        .fill {
-            height: 100%;
-            border-radius: inherit;
-            background: linear-gradient(135deg, #3ec070, #1f9d55);
+        .badge.online {
+            background: #def3e4;
+            color: var(--brand-dark);
+            border-color: #bfe3c8;
         }
 
-        .footnote {
-            margin-top: 18px;
-            text-align: center;
+        .badge.offline {
+            background: #f9e3df;
+            color: #9a2c20;
+            border-color: #efc5bd;
+        }
+
+        .detail-header {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: start;
+            flex-wrap: wrap;
+        }
+
+        .detail-header h2 {
+            margin: 0;
+        }
+
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        .meta-card {
+            background: var(--panel-soft);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 14px;
+        }
+
+        .relay-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            margin-top: 16px;
+        }
+
+        .relay-grid label {
+            display: block;
+            padding: 14px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: var(--panel-soft);
+            font-weight: 700;
+        }
+
+        .relay-grid input {
+            width: 18px;
+            height: 18px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+
+        button {
+            border: none;
+            border-radius: 12px;
+            padding: 11px 16px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--brand), #35aa6d);
+            color: #fff;
+        }
+
+        .btn-secondary {
+            background: #edf7ef;
+            color: var(--brand-dark);
+            border: 1px solid #cfe8d5;
+        }
+
+        .btn-danger {
+            background: #f8e7e4;
+            color: var(--danger);
+            border: 1px solid #efccc5;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px 10px;
+            border-bottom: 1px solid #e7f0e8;
+            font-size: 0.95rem;
+        }
+
+        th {
             color: var(--muted);
-            font-size: 0.83rem;
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
         }
 
-        .appear {
-            animation: rise 0.7s ease both;
+        .flash-list {
+            display: grid;
+            gap: 10px;
+            margin-bottom: 16px;
         }
 
-        .delay-1 { animation-delay: 0.08s; }
-        .delay-2 { animation-delay: 0.16s; }
-        .delay-3 { animation-delay: 0.24s; }
+        .flash {
+            padding: 12px 14px;
+            border-radius: 14px;
+            font-weight: 600;
+        }
 
-        @keyframes rise {
-            from {
-                opacity: 0;
-                transform: translateY(16px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        .flash.success {
+            background: #e6f8eb;
+            color: var(--brand-dark);
+            border: 1px solid #c9e9d0;
+        }
+
+        .flash.error {
+            background: #fbe9e6;
+            color: #9a2c20;
+            border: 1px solid #f0c8bf;
         }
 
         @media (max-width: 980px) {
-            .hero {
+            .hero,
+            .layout,
+            .cards,
+            .metrics,
+            .meta-grid,
+            .relay-grid {
                 grid-template-columns: 1fr;
             }
-            .col-8,
-            .col-4 {
-                grid-column: span 12;
+
+            .topbar {
+                grid-template-columns: 1fr;
             }
         }
     </style>
 </head>
 <body>
-    <main class="page">
-        <header class="topbar appear">
-            <div class="brand">
-                <div class="leaf"></div>
-                <div>
-                    <h1>Full Stack Dev UI Dashboard</h1>
-                    <div class="tag">Smart Farm Command Center</div>
+    <div class="page">
+        <div class="topbar">
+            <div class="brand-block">
+                <h1>SmartFarm MQTT Dashboard</h1>
+                <p>ติดตาม telemetry, สถานะบอร์ด และส่งคำสั่งควบคุมกลับไปยัง ESP32 ผ่าน MQTT</p>
+            </div>
+            <div class="status-pill">Topic root: smartfarm / Broker: HiveMQ</div>
+        </div>
+
+        {% if messages %}
+            <div class="flash-list">
+                {% for message in messages %}
+                    <div class="flash {{ message.tags|default:'success' }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="hero">
+            <div class="panel">
+                <h2>ESP32 telemetry pipeline พร้อมใช้งานใน Django</h2>
+                <p>ระบบนี้ subscribe ข้อมูลจาก `smartfarm/+/telemetry` และ `smartfarm/+/status` แล้วบันทึกลงฐานข้อมูล พร้อม endpoint สำหรับ `relay_control`, `reboot`, และ `ping`</p>
+            </div>
+            <div class="cards">
+                <div class="metric">
+                    <div class="small">Boards</div>
+                    <div class="value">{{ boards|length }}</div>
+                </div>
+                <div class="metric">
+                    <div class="small">Online</div>
+                    <div class="value">{{ online_count }}</div>
+                </div>
+                <div class="metric">
+                    <div class="small">Selected</div>
+                    <div class="value">{{ selected_board.board_id|default:'-' }}</div>
                 </div>
             </div>
-            <div class="status">System Online • Greenhouse Node Sync: 99.9%</div>
-        </header>
+        </div>
 
-        <section class="hero">
-            <article class="hero-card appear delay-1">
-                <h2>ติดตามฟาร์มอัจฉริยะได้แบบ Real-time ในหน้าเดียว</h2>
-                <p>
-                    Dashboard สำหรับนักพัฒนา Full Stack ที่ต้องการภาพรวมเซนเซอร์ น้ำ ปุ๋ย สภาพอากาศ
-                    และพลังงาน พร้อม UI ที่อ่านง่าย ตอบสนองไว และสวยงามในโทนสีเขียวธรรมชาติ
-                </p>
-                <div class="cta-group">
-                    <button class="btn btn-main">Open Monitoring</button>
-                    <button class="btn btn-sub">Export Report</button>
-                </div>
-            </article>
-
-            <aside class="hero-stats">
-                <div class="stat appear delay-2">
-                    <div class="label">Yield Prediction</div>
-                    <div class="value">92.4%</div>
-                    <div class="delta">+4.1% from last week</div>
-                </div>
-                <div class="stat appear delay-3">
-                    <div class="label">Active Devices</div>
-                    <div class="value">48</div>
-                    <div class="delta">All sensors connected</div>
+        <div class="layout">
+            <aside class="panel">
+                <h3>Board List</h3>
+                <div class="board-list">
+                    {% for board in boards %}
+                        <a class="board-card {% if selected_board and board.board_id == selected_board.board_id %}active{% endif %}" href="/?board={{ board.board_id }}">
+                            <div class="row">
+                                <strong>{{ board.board_id }}</strong>
+                                <span class="badge {% if board.is_online %}online{% else %}offline{% endif %}">
+                                    {% if board.is_online %}ONLINE{% else %}OFFLINE{% endif %}
+                                </span>
+                            </div>
+                            <div class="meta">Firmware: {{ board.firmware|default:'-' }}</div>
+                            <div class="meta">Last seen: {% if board.last_seen %}{{ board.last_seen|localtime|date:"d/m/Y H:i:s" }}{% else %}-{% endif %}</div>
+                        </a>
+                    {% empty %}
+                        <div class="empty">ยังไม่มีบอร์ดในระบบ รอให้ ESP32 publish มาที่ MQTT broker ก่อน</div>
+                    {% endfor %}
                 </div>
             </aside>
-        </section>
 
-        <section class="grid">
-            <div class="card col-8 appear delay-1">
-                <h3>Sensor Live Feed</h3>
-                <div class="sensor-list">
-                    <div class="sensor-row">
-                        <span><b>Soil Moisture</b> • Plot A</span>
-                        <span>61% <span class="badge">Stable</span></span>
-                    </div>
-                    <div class="sensor-row">
-                        <span><b>Temperature</b> • Greenhouse 2</span>
-                        <span>27.8°C <span class="badge">Optimal</span></span>
-                    </div>
-                    <div class="sensor-row">
-                        <span><b>Humidity</b> • Hydroponic Zone</span>
-                        <span>73% <span class="badge">Good</span></span>
-                    </div>
-                    <div class="sensor-row">
-                        <span><b>Water Tank</b> • Main Supply</span>
-                        <span>84% <span class="badge">Healthy</span></span>
-                    </div>
-                </div>
-            </div>
+            <main class="panel">
+                {% if selected_board %}
+                    {% with latest=selected_board.latest_log %}
+                        <div class="detail-header">
+                            <div>
+                                <h2>{{ selected_board.board_id }}</h2>
+                                <div class="meta">{{ selected_board.name|default:'SmartFarm board' }}</div>
+                            </div>
+                            <span class="badge {% if selected_board.is_online %}online{% else %}offline{% endif %}">
+                                {% if selected_board.is_online %}ONLINE{% else %}OFFLINE{% endif %}
+                            </span>
+                        </div>
 
-            <div class="card col-4 appear delay-2">
-                <h3>Resource Usage</h3>
-                <div class="progress-wrap">
-                    <div class="progress-item">
-                        <div class="label">Water Consumption</div>
-                        <div class="bar"><div class="fill" style="width: 68%;"></div></div>
-                    </div>
-                    <div class="progress-item">
-                        <div class="label">Solar Capacity</div>
-                        <div class="bar"><div class="fill" style="width: 81%;"></div></div>
-                    </div>
-                    <div class="progress-item">
-                        <div class="label">Fertilizer Stock</div>
-                        <div class="bar"><div class="fill" style="width: 56%;"></div></div>
-                    </div>
-                    <div class="progress-item">
-                        <div class="label">Irrigation Efficiency</div>
-                        <div class="bar"><div class="fill" style="width: 89%;"></div></div>
-                    </div>
-                </div>
-            </div>
-        </section>
+                        <div class="meta-grid">
+                            <div class="meta-card"><div class="small">Firmware</div><strong>{{ selected_board.firmware|default:'-' }}</strong></div>
+                            <div class="meta-card"><div class="small">IP Address</div><strong>{{ selected_board.ip_address|default:'-' }}</strong></div>
+                            <div class="meta-card"><div class="small">Last Seen</div><strong>{% if selected_board.last_seen %}{{ selected_board.last_seen|localtime|date:"d/m/Y H:i:s" }}{% else %}-{% endif %}</strong></div>
+                            <div class="meta-card"><div class="small">Uptime</div><strong>{{ selected_board.uptime }} sec</strong></div>
+                        </div>
 
-        <div class="footnote">
-            Built with Django • Smart Farm UI Theme • April 2026
+                        <div class="metrics" style="margin-top:16px;">
+                            <div class="metric"><div class="small">Water Temp</div><div class="value">{% if latest and latest.water_temp != None %}{{ latest.water_temp }}°C{% else %}-{% endif %}</div></div>
+                            <div class="metric"><div class="small">Air Temp</div><div class="value">{% if latest and latest.air_temp != None %}{{ latest.air_temp }}°C{% else %}-{% endif %}</div></div>
+                            <div class="metric"><div class="small">Humidity</div><div class="value">{% if latest and latest.air_humidity != None %}{{ latest.air_humidity }}%{% else %}-{% endif %}</div></div>
+                        </div>
+
+                        <form method="post" action="{% url 'relay_control' selected_board.board_id %}">
+                            {% csrf_token %}
+                            <h3 style="margin-top:20px;">Relay Control</h3>
+                            <div class="relay-grid">
+                                <label>
+                                    <input type="checkbox" name="relay1_pump" {% if latest and latest.relay1_pump %}checked{% endif %}>
+                                    Water Pump
+                                </label>
+                                <label>
+                                    <input type="checkbox" name="relay2_fan" {% if latest and latest.relay2_fan %}checked{% endif %}>
+                                    Fan
+                                </label>
+                                <label>
+                                    <input type="checkbox" name="relay3_heater" {% if latest and latest.relay3_heater %}checked{% endif %}>
+                                    Heater
+                                </label>
+                            </div>
+                            <div class="actions">
+                                <button class="btn-primary" type="submit">Send Relay Command</button>
+                            </div>
+                        </form>
+
+                        <div class="actions">
+                            <form method="post" action="{% url 'ping_board' selected_board.board_id %}">{% csrf_token %}<button class="btn-secondary" type="submit">Ping Board</button></form>
+                            <form method="post" action="{% url 'reboot_board' selected_board.board_id %}">{% csrf_token %}<button class="btn-danger" type="submit">Reboot Board</button></form>
+                        </div>
+
+                        <h3 style="margin-top:24px;">Recent Telemetry</h3>
+                        <div class="history-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Received</th>
+                                        <th>Water</th>
+                                        <th>Air</th>
+                                        <th>Humidity</th>
+                                        <th>RSSI</th>
+                                        <th>Pump</th>
+                                        <th>Fan</th>
+                                        <th>Heater</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for log in recent_logs %}
+                                        <tr>
+                                            <td>{{ log.received_at|localtime|date:"d/m/Y H:i:s" }}</td>
+                                            <td>{{ log.water_temp|default:'-' }}</td>
+                                            <td>{{ log.air_temp|default:'-' }}</td>
+                                            <td>{{ log.air_humidity|default:'-' }}</td>
+                                            <td>{{ log.rssi|default:'-' }}</td>
+                                            <td>{{ log.relay1_pump|yesno:'ON,OFF' }}</td>
+                                            <td>{{ log.relay2_fan|yesno:'ON,OFF' }}</td>
+                                            <td>{{ log.relay3_heater|yesno:'ON,OFF' }}</td>
+                                        </tr>
+                                    {% empty %}
+                                        <tr><td colspan="8">ยังไม่มี telemetry สำหรับบอร์ดนี้</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endwith %}
+                {% else %}
+                    <div class="empty">ยังไม่มีข้อมูลบอร์ด เลือกบอร์ดจากรายการด้านซ้ายหลังจาก ESP32 publish เข้ามา</div>
+                {% endif %}
+            </main>
         </div>
-    </main>
+    </div>
 </body>
 </html>
