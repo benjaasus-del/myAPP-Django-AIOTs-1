@@ -3,6 +3,8 @@
 โปรเจกต์ Django Framework สำหรับสร้าง Landing Page และ Dashboard แบบ Full Stack พร้อม UI สไตล์ Smart Farm โทนสีเขียว
 
 > 📘 **สำหรับผู้ที่ Clone โปรเจกต์มาใหม่:** อ่านคู่มือฉบับเต็มได้ที่ [SETUP-GUIDE.md](SETUP-GUIDE.md)
+> 
+> 🗄️ **ต้องการใช้ Supabase Database?** อ่านคู่มือได้ที่ [SUPABASE-INTEGRATION-GUIDE.md](SUPABASE-INTEGRATION-GUIDE.md)
 
 ---
 
@@ -147,7 +149,8 @@ python manage.py migrate
 3. [สร้าง Django Project](#3-สร้าง-django-project)
 4. [สร้าง Landing Page](#4-สร้าง-landing-page)
 5. [รัน Development Server](#5-รัน-development-server)
-6. [แนะนำ Prompt สำหรับใช้ AI](#6-แนะนำ-prompt-สำหรับใช้-ai)
+6. [Database Options](#6-database-options)
+7. [แนะนำ Prompt สำหรับใช้ AI](#7-แนะนำ-prompt-สำหรับใช้-ai)
 
 ---
 
@@ -292,7 +295,44 @@ python manage.py runserver 8080
 
 ---
 
-## 6. แนะนำ Prompt สำหรับใช้ AI
+## 6. Database Options
+
+### 🗄️ SQLite (Default)
+
+โปรเจกต์นี้ใช้ SQLite เป็น database default ซึ่งเหมาะสำหรับการพัฒนาและทดสอบในเครื่อง:
+
+```python
+# myproject/settings.py
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
+    }
+}
+```
+
+### 🌐 Supabase PostgreSQL (Production Ready)
+
+สำหรับการใช้งานจริง แนะนำให้ใช้ **Supabase** ซึ่งเป็น PostgreSQL cloud database ที่มีฟีเจอร์เพิ่มเติม:
+
+- ✅ **Real-time subscriptions** - รับข้อมูลแบบ real-time
+- ✅ **Row Level Security (RLS)** - ความปลอดภัยระดับแถว
+- ✅ **Storage** - จัดเก็บไฟล์ เช่น รูปภาพ
+- ✅ **Authentication** - ระบบ authentication built-in
+- ✅ **Free Tier** - 500MB database ฟรี
+
+**📖 อ่านคู่มือฉบับเต็มได้ที่:** [SUPABASE-INTEGRATION-GUIDE.md](SUPABASE-INTEGRATION-GUIDE.md)
+
+คู่มือครอบคลุม:
+- การสร้าง Supabase project
+- การติดตั้งและตั้งค่า Django
+- การ migrate จาก SQLite ไป Supabase
+- ตัวอย่างการใช้งานกับ IoT sensors
+- Troubleshooting และ Best Practices
+
+---
+
+## 7. แนะนำ Prompt สำหรับใช้ AI
 
 ### 🤖 Prompt สำหรับสร้าง Landing Page UI
 
