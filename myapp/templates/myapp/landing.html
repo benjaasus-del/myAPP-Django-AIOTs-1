@@ -305,6 +305,42 @@
             border: 1px solid #f0c8bf;
         }
 
+        .command-status {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            margin-top: 14px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: #eef8f0;
+            border: 1px solid #cfe8d5;
+            color: var(--brand-dark);
+            font-weight: 700;
+        }
+
+        .command-status.active {
+            display: inline-flex;
+        }
+
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid #9fd6b0;
+            border-top-color: var(--brand);
+            animation: spin 0.8s linear infinite;
+        }
+
+        .command-form button[disabled] {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
         @media (max-width: 980px) {
             .hero,
             .layout,
@@ -407,7 +443,7 @@
                             <div class="metric"><div class="small">Humidity</div><div class="value">{% if latest and latest.air_humidity != None %}{{ latest.air_humidity }}%{% else %}-{% endif %}</div></div>
                         </div>
 
-                        <form method="post" action="{% url 'relay_control' selected_board.board_id %}">
+                        <form method="post" action="{% url 'relay_control' selected_board.board_id %}" class="command-form" data-command-label="Relay command">
                             {% csrf_token %}
                             <h3 style="margin-top:20px;">Relay Control</h3>
                             <div class="relay-grid">
@@ -425,13 +461,24 @@
                                 </label>
                             </div>
                             <div class="actions">
-                                <button class="btn-primary" type="submit">Send Relay Command</button>
+                                <button class="btn-primary" type="submit" data-default-label="Send Relay Command" data-pending-label="Sending Relay Command...">Send Relay Command</button>
                             </div>
                         </form>
 
                         <div class="actions">
-                            <form method="post" action="{% url 'ping_board' selected_board.board_id %}">{% csrf_token %}<button class="btn-secondary" type="submit">Ping Board</button></form>
-                            <form method="post" action="{% url 'reboot_board' selected_board.board_id %}">{% csrf_token %}<button class="btn-danger" type="submit">Reboot Board</button></form>
+                            <form method="post" action="{% url 'ping_board' selected_board.board_id %}" class="command-form" data-command-label="Ping">
+                                {% csrf_token %}
+                                <button class="btn-secondary" type="submit" data-default-label="Ping Board" data-pending-label="Sending Ping...">Ping Board</button>
+                            </form>
+                            <form method="post" action="{% url 'reboot_board' selected_board.board_id %}" class="command-form" data-command-label="Reboot">
+                                {% csrf_token %}
+                                <button class="btn-danger" type="submit" data-default-label="Reboot Board" data-pending-label="Sending Reboot...">Reboot Board</button>
+                            </form>
+                        </div>
+
+                        <div id="command-status" class="command-status" role="status" aria-live="polite">
+                            <span class="spinner" aria-hidden="true"></span>
+                            <span id="command-status-text">กำลังส่งคำสั่ง...</span>
                         </div>
 
                         <h3 style="margin-top:24px;">Recent Telemetry</h3>
@@ -474,5 +521,53 @@
             </main>
         </div>
     </div>
+<script>
+    (function () {
+        const forms = document.querySelectorAll('.command-form');
+        const statusBox = document.getElementById('command-status');
+        const statusText = document.getElementById('command-status-text');
+        const submitButtons = document.querySelectorAll('.command-form button[type="submit"]');
+
+        if (!forms.length) {
+            return;
+        }
+
+        function setSubmittingState(active, message) {
+            submitButtons.forEach((btn) => {
+                if (active) {
+                    btn.disabled = true;
+                    btn.textContent = btn.dataset.pendingLabel || 'Sending...';
+                } else {
+                    btn.disabled = false;
+                    btn.textContent = btn.dataset.defaultLabel || btn.textContent;
+                }
+            });
+
+            if (!statusBox || !statusText) {
+                return;
+            }
+
+            if (active) {
+                statusText.textContent = message || 'กำลังส่งคำสั่ง...';
+                statusBox.classList.add('active');
+            } else {
+                statusBox.classList.remove('active');
+            }
+        }
+
+        forms.forEach((form) => {
+            form.addEventListener('submit', function (event) {
+                if (document.body.dataset.commandSubmitting === 'true') {
+                    event.preventDefault();
+                    return;
+                }
+
+                document.body.dataset.commandSubmitting = 'true';
+                const label = form.dataset.commandLabel || 'Command';
+                setSubmittingState(true, label + ' in progress... Please wait');
+            });
+        });
+    })();
+</script>
 </body>
 </html>
