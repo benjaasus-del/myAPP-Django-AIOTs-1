@@ -1,9 +1,12 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+
 from .models import Board, TelemetryLog, RelayCommand
+from .mqtt import publish_control_command
 
 
 @admin.register(Board)
 class BoardAdmin(admin.ModelAdmin):
+    change_form_template = 'admin/myapp/board/change_form.html'
     list_display = (
         'board_id',
         'name',
@@ -16,6 +19,7 @@ class BoardAdmin(admin.ModelAdmin):
     list_filter = ('is_online', 'created_at', 'updated_at')
     search_fields = ('board_id', 'name', 'ip_address')
     readonly_fields = ('created_at', 'updated_at', 'last_seen')
+    actions = ('action_ping_board', 'action_reboot_board')
 
     fieldsets = (
         ('Board Information', {
@@ -29,6 +33,111 @@ class BoardAdmin(admin.ModelAdmin):
             'classes': ('collapse',),
         }),
     )
+
+    @staticmethod
+    def _parse_bool(value):
+        if isinstance(value, bool):
+            return value
+        if value is None:
+            return False
+        return str(value).strip().lower() in {'1', 'true', 'on', 'yes'}
+
+    def _send_command(self, request, board, command, payload):
+        relay_command = RelayCommand.objects.create(
+            board=board,
+            command=command,
+            payload=payload,
+            sent_by=request.user.get_username() or 'admin',
+            delivery_status=RelayCommand.DELIVERY_PENDING,
+        )
+        try:
+            publish_control_command(board.board_id, payload)
+            relay_command.delivery_status = RelayCommand.DELIVERY_SENT
+            relay_command.error_message = ''
+            relay_command.save(update_fields=['delivery_status', 'error_message'])
+            messages.success(request, f"Sent {command} command to {board.board_id}")
+            return True
+        except Exception as exc:
+            relay_command.delivery_status = RelayCommand.DELIVERY_FAILED
+            relay_command.error_message = str(exc)
+            relay_command.save(update_fields=['delivery_status', 'error_message'])
+            messages.error(request, f"MQTT publish failed for {board.board_id}: {exc}")
+            return False
+
+    @admin.action(description='Ping selected boards')
+    def action_ping_board(self, request, queryset):
+        sent_count = 0
+        for board in queryset:
+            payload = {'command': RelayCommand.COMMAND_PING}
+            if self._send_command(request, board, RelayCommand.COMMAND_PING, payload):
+                sent_count += 1
+        if sent_count:
+            self.message_user(request, f"Ping sent to {sent_count} board(s).", level=messages.SUCCESS)
+
+    @admin.action(description='Reboot selected boards')
+    def action_reboot_board(self, request, queryset):
+        sent_count = 0
+        for board in queryset:
+            payload = {'command': RelayCommand.COMMAND_REBOOT}
+            if self._send_command(request, board, RelayCommand.COMMAND_REBOOT, payload):
+                sent_count += 1
+        if sent_count:
+            self.message_user(request, f"Reboot sent to {sent_count} board(s).", level=messages.SUCCESS)
+
+    def response_change(self, request, obj):
+        if '_send_ping' in request.POST:
+            payload = {'command': RelayCommand.COMMAND_PING}
+            self._send_command(request, obj, RelayCommand.COMMAND_PING, payload)
+            return super().response_change(request, obj)
+
+        if '_send_reboot' in request.POST:
+            payload = {'command': RelayCommand.COMMAND_REBOOT}
+            self._send_command(request, obj, RelayCommand.COMMAND_REBOOT, payload)
+            return super().response_change(request, obj)
+
+        if '_send_relay' in request.POST:
+            payload = {
+                'command': RelayCommand.COMMAND_RELAY,
+                'relays': {
+                    'relay1_pump': self._parse_bool(request.POST.get('relay1_pump')),
+                    'relay2_fan': self._parse_bool(request.POST.get('relay2_fan')),
+                    'relay3_heater': self._parse_bool(request.POST.get('relay3_heater')),
+                },
+            }
+            self._send_command(request, obj, RelayCommand.COMMAND_RELAY, payload)
+            return super().response_change(request, obj)
+
+        return super().response_change(request, obj)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url='', obj=None):
+        relay_defaults = {
+            'relay1_pump': False,
+            'relay2_fan': False,
+            'relay3_heater': False,
+        }
+
+        if obj:
+            latest = obj.latest_log
+            if latest:
+                relay_defaults.update(
+                    {
+                        'relay1_pump': bool(latest.relay1_pump),
+                        'relay2_fan': bool(latest.relay2_fan),
+                        'relay3_heater': bool(latest.relay3_heater),
+                    }
+                )
+
+        if request.method == 'POST':
+            relay_defaults.update(
+                {
+                    'relay1_pump': self._parse_bool(request.POST.get('relay1_pump')),
+                    'relay2_fan': self._parse_bool(request.POST.get('relay2_fan')),
+                    'relay3_heater': self._parse_bool(request.POST.get('relay3_heater')),
+                }
+            )
+
+        context.update(relay_defaults)
+        return super().render_change_form(request, context, add, change, form_url, obj)
 
 
 @admin.register(TelemetryLog)

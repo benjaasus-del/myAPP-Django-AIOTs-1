@@ -299,6 +299,22 @@ def _create_command(board, command, payload, sent_by):
 	publish_control_command(board.board_id, payload)
 
 
+def _create_optimistic_relay_snapshot(board, relays):
+    """Create an immediate local relay-state snapshot to avoid waiting for telemetry interval."""
+    latest = board.latest_log
+    TelemetryLog.objects.create(
+        board=board,
+        received_at=timezone.now(),
+        water_temp=latest.water_temp if latest else None,
+        air_temp=latest.air_temp if latest else None,
+        air_humidity=latest.air_humidity if latest else None,
+        rssi=latest.rssi if latest else None,
+        relay1_pump=bool(relays.get("relay1_pump", False)),
+        relay2_fan=bool(relays.get("relay2_fan", False)),
+        relay3_heater=bool(relays.get("relay3_heater", False)),
+    )
+
+
 def landing_page(request):
 	boards = _board_queryset().order_by("board_id")
 	selected_board_id = request.GET.get("board")
@@ -397,28 +413,39 @@ def latest_telemetry_api(request, board_id):
 
 @require_POST
 def relay_control(request, board_id):
-	board = get_object_or_404(Board, board_id=board_id)
-	data = _parse_json_body(request) if request.content_type == "application/json" else request.POST
-	if data is None:
-		return HttpResponseBadRequest("Invalid JSON payload")
+    board = get_object_or_404(Board, board_id=board_id)
+    data = _parse_json_body(request) if request.content_type == "application/json" else request.POST
+    if data is None:
+        return HttpResponseBadRequest("Invalid JSON payload")
 
-	payload = _build_relay_payload(data)
-	sent_by = request.user.get_username() if request.user.is_authenticated else "dashboard"
+    payload = _build_relay_payload(data)
+    sent_by = request.user.get_username() if request.user.is_authenticated else "dashboard"
 
-	try:
-		_create_command(board, RelayCommand.COMMAND_RELAY, payload, sent_by)
-	except Exception as exc:
-		logger.exception("Failed to publish relay command for %s", board.board_id)
-		if request.content_type == "application/json":
-			return JsonResponse({"error": str(exc)}, status=503)
-		messages.error(request, f"MQTT publish failed: {exc}")
-		return redirect(f"/?board={board.board_id}")
+    try:
+        _create_command(board, RelayCommand.COMMAND_RELAY, payload, sent_by)
+        _create_optimistic_relay_snapshot(board, payload.get("relays", {}))
+    except Exception as exc:
+        logger.exception("Failed to publish relay command for %s", board.board_id)
+        if request.content_type == "application/json":
+            return JsonResponse({"error": str(exc)}, status=503)
+        messages.error(request, f"MQTT publish failed: {exc}")
+        return redirect(f"/?board={board.board_id}")
 
-	if request.content_type == "application/json":
-		return JsonResponse({"status": "ok", "payload": payload})
+    if request.content_type == "application/json":
+        return JsonResponse(
+            {
+                "status": "ok",
+                "mode": "optimistic",
+                "note": "Relay state updated immediately; device telemetry will confirm on next cycle.",
+                "payload": payload,
+            }
+        )
 
-	messages.success(request, f"Sent relay command to {board.board_id}")
-	return redirect(f"/?board={board.board_id}")
+    messages.success(
+        request,
+        f"Sent relay command to {board.board_id}. UI updated immediately and will be confirmed by telemetry.",
+    )
+    return redirect(f"/?board={board.board_id}")
 
 
 @require_POST

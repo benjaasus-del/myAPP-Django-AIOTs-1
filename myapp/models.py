@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 from django.utils import timezone
 
@@ -56,10 +58,22 @@ class RelayCommand(models.Model):
 	COMMAND_RELAY = "relay_control"
 	COMMAND_REBOOT = "reboot"
 	COMMAND_PING = "ping"
+	DELIVERY_PENDING = "pending"
+	DELIVERY_SENT = "sent"
+	DELIVERY_ACK = "ack"
+	DELIVERY_FAILED = "failed"
+	DELIVERY_TIMEOUT = "timeout"
 	COMMAND_CHOICES = [
 		(COMMAND_RELAY, "Relay Control"),
 		(COMMAND_REBOOT, "Reboot"),
 		(COMMAND_PING, "Ping"),
+	]
+	DELIVERY_STATUS_CHOICES = [
+		(DELIVERY_PENDING, "Pending"),
+		(DELIVERY_SENT, "Sent"),
+		(DELIVERY_ACK, "Acknowledged"),
+		(DELIVERY_FAILED, "Failed"),
+		(DELIVERY_TIMEOUT, "Timeout"),
 	]
 
 	board = models.ForeignKey(
@@ -68,9 +82,18 @@ class RelayCommand(models.Model):
 		related_name="relay_commands",
 	)
 	sent_at = models.DateTimeField(auto_now_add=True)
+	command_id = models.UUIDField(default=uuid.uuid4, editable=False, db_index=True)
 	command = models.CharField(max_length=32, choices=COMMAND_CHOICES)
 	payload = models.JSONField()
 	sent_by = models.CharField(max_length=128, blank=True)
+	delivery_status = models.CharField(
+		max_length=16,
+		choices=DELIVERY_STATUS_CHOICES,
+		default=DELIVERY_PENDING,
+	)
+	ack_at = models.DateTimeField(null=True, blank=True)
+	ack_payload = models.JSONField(null=True, blank=True)
+	error_message = models.TextField(blank=True)
 
 	class Meta:
 		ordering = ["-sent_at"]
