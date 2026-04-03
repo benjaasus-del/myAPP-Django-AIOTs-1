@@ -1,4 +1,5 @@
 from django.contrib import admin, messages
+from django.utils import timezone
 
 from .models import Board, TelemetryLog, RelayCommand
 from .mqtt import publish_control_command
@@ -55,6 +56,10 @@ class BoardAdmin(admin.ModelAdmin):
             relay_command.delivery_status = RelayCommand.DELIVERY_SENT
             relay_command.error_message = ''
             relay_command.save(update_fields=['delivery_status', 'error_message'])
+
+            if command == RelayCommand.COMMAND_RELAY:
+                self._create_optimistic_relay_snapshot(board, payload.get('relays', {}))
+
             messages.success(request, f"Sent {command} command to {board.board_id}")
             return True
         except Exception as exc:
@@ -63,6 +68,21 @@ class BoardAdmin(admin.ModelAdmin):
             relay_command.save(update_fields=['delivery_status', 'error_message'])
             messages.error(request, f"MQTT publish failed for {board.board_id}: {exc}")
             return False
+
+    def _create_optimistic_relay_snapshot(self, board, relays):
+        """Create immediate local relay-state snapshot so admin UI reflects command instantly."""
+        latest = board.latest_log
+        TelemetryLog.objects.create(
+            board=board,
+            received_at=timezone.now(),
+            water_temp=latest.water_temp if latest else None,
+            air_temp=latest.air_temp if latest else None,
+            air_humidity=latest.air_humidity if latest else None,
+            rssi=latest.rssi if latest else None,
+            relay1_pump=bool(relays.get('relay1_pump', False)),
+            relay2_fan=bool(relays.get('relay2_fan', False)),
+            relay3_heater=bool(relays.get('relay3_heater', False)),
+        )
 
     @admin.action(description='Ping selected boards')
     def action_ping_board(self, request, queryset):
